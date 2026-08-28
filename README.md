@@ -1,60 +1,97 @@
 # PruSoft1TDD
-First assignment for the software testing course
 
-## Persona 1 — RF01: Create a reservation
+Módulo de gestión de reservas para restaurante desarrollado con TDD. La solución se enfoca en la lógica de dominio y usa almacenamiento en memoria.
 
-The initial Python design keeps the domain model (`Reservation`), input boundary
-(`ReservationInput`), and application behavior (`ReservationService`) separate.
-The service validates required customer data and positive quantity, then generates
-the reservation code (`R-001`, `R-002`, ...) rather than accepting it from callers.
-Storage is intentionally in-memory so the module remains small and extensible.
+## Componentes
 
-### TDD evidence: RED → GREEN → REFACTOR
+- `ReservationInput`: datos requeridos para crear una reserva: cliente, cantidad de personas, fecha y hora.
+- `Reservation`: reserva persistida en memoria, con código único e indicador de cancelación.
+- `ReservationService`: servicio de aplicación que valida reglas de negocio, crea reservas, consulta disponibilidad, cancela reservas y lista reservas por fecha.
 
-- **RED:** Commit `test: define reservation creation behavior` added the tests
-  first. Running `py -m pytest -q` failed during collection because the `src`
-  package did not exist yet.
-- **GREEN:** Commit `feat: implement reservation creation` added the minimum
-  validation, creation, and sequential code generation. Running `py -m pytest -q`
-  produced `7 passed`.
-- **REFACTOR:** Commit `refactor: improve reservation service structure` extracts
-  validation, uses a dictionary for in-memory storage, and keeps the code
-  counter explicit. Running `py -m pytest -q` still produces `7 passed`.
+## Requerimientos Implementados
 
-### Run the test suite
+- RF01 crear reserva: valida datos obligatorios, cantidad positiva y genera códigos `R-001`, `R-002`, etc.
+- RF02 consultar disponibilidad: usa una capacidad máxima configurable por horario, con valor por defecto de 30 personas.
+- RF03 cancelar reserva: permite cancelar con código válido, rechaza códigos inexistentes y reservas ya canceladas.
+- RF04 consultar reservas: lista reservas activas de una fecha determinada y excluye canceladas por defecto.
 
-From the repository root:
+## Requisitos Técnicos
+
+- Python 3.10 o superior.
+- `pytest` instalado en el entorno.
+
+## Ejecutar Pruebas
+
+Desde la raíz del repositorio:
 
 ```text
 py -m pytest -q
 ```
 
-## Persona 3 — RF03: Cancel a reservation
+Si `pytest` no está instalado:
 
-Cancellation reuses the existing in-memory `ReservationService`. A reservation
-now carries an `is_cancelled` flag; cancelling replaces the stored reservation
-with a copy where that flag is `True` instead of removing it, so cancelled
-reservations remain queryable. `total_reserved_quantity()` sums the quantity
-of active (non-cancelled) reservations, demonstrating that capacity is
-released once a reservation is cancelled.
+```text
+py -m pip install pytest
+```
 
-### TDD evidence: RED → GREEN → REFACTOR (Ciclo TDD 3)
+## Evidencia TDD
 
-- **Comportamiento:** cancelación correcta de una reserva, incluyendo código
-  inexistente, reserva ya cancelada y liberación de capacidad tras cancelar.
-- **RED:** Commit `test: agregar pruebas para cancelacion de reservas` added
-  `test_cancel_with_valid_code_marks_reservation_as_cancelled`,
-  `test_cancel_with_nonexistent_code_raises_error`,
-  `test_cancel_already_cancelled_reservation_raises_error`, and
-  `test_cancel_releases_reserved_capacity`. Running `py -m pytest -q` failed
-  with `AttributeError: 'ReservationService' object has no attribute 'cancel'`
-  (and `'total_reserved_quantity'`), since neither method existed yet.
-- **GREEN:** Commit `feat: implementar cancelacion de reservas` added
-  `ReservationService.cancel()` and `total_reserved_quantity()`, plus an
-  `is_cancelled` field on `Reservation`. Running `py -m pytest -q` produced
-  `11 passed`.
-- **REFACTOR:** Commit `refactor: extraer busqueda de reserva existente`
-  extracted the duplicated lookup-and-validate logic from `cancel()` into a
-  private `_get_existing()` helper, and updated module/class docstrings to
-  reflect that the service now also handles cancellation. Running
-  `py -m pytest -q` still produced `11 passed`.
+### Ciclo 1: creación correcta de reserva
+
+Comportamiento: crear una reserva válida con código único.
+
+RED: commit `7b5233c test: define reservation creation behavior`; `py -m pytest -q` falló porque todavía no existía el paquete `src`.
+
+GREEN: commit `f9d761d feat: implement reservation creation`; la creación, validación básica y generación de código pasaron las pruebas.
+
+REFACTOR: commit `3ba304d refactor: improve reservation service structure`; se extrajo validación y se ordenó el almacenamiento en memoria.
+
+### Ciclo 2: rechazo por capacidad insuficiente
+
+Comportamiento: rechazar una reserva cuando la cantidad solicitada supera la capacidad disponible del horario.
+
+RED: commit `9c1baf3 test: agregar pruebas de disponibilidad y consulta`; `py -m pytest -q` produjo `20 failed, 1 passed` porque `ReservationInput` no tenía fecha/hora y `ReservationService` no aceptaba `capacity_per_slot`.
+
+GREEN: commit `1382955 feat: implementar disponibilidad y consulta de reservas`; se agregó capacidad configurable, validación por horario y rechazo con `insufficient availability`.
+
+REFACTOR: commit `ca3de4b refactor: extraer filtros de reservas activas`; se extrajeron filtros reutilizables para reservas activas y cálculo por horario.
+
+### Ciclo 3: cancelación correcta
+
+Comportamiento: cancelar una reserva existente y marcarla como cancelada.
+
+RED: commit `2608331 test: agregar pruebas para cancelacion de reservas`; `py -m pytest -q` falló con `AttributeError` porque no existían `cancel()` ni `total_reserved_quantity()`.
+
+GREEN: commit `0d162ac feat: implementar cancelacion de reservas`; se agregó `cancel()`, `total_reserved_quantity()` e `is_cancelled`.
+
+REFACTOR: commit `6230505 refactor: extraer busqueda de reserva existente`; se extrajo `_get_existing()` para centralizar la búsqueda por código.
+
+### Ciclo 4: recuperación de disponibilidad al cancelar
+
+Comportamiento: liberar capacidad después de cancelar una reserva y permitir consultar reservas por fecha.
+
+RED: commit `9c1baf3 test: agregar pruebas de disponibilidad y consulta`; incluyó `test_capacity_is_available_again_after_cancellation` y pruebas de `list_by_date()` que fallaron porque la API no existía.
+
+GREEN: commit `1382955 feat: implementar disponibilidad y consulta de reservas`; la cancelación empezó a liberar capacidad por horario y se implementó `list_by_date()`.
+
+REFACTOR: commit `ca3de4b refactor: extraer filtros de reservas activas`; se evitó duplicación en consultas de reservas activas.
+
+## Resultados Finales
+
+Ejecución completa:
+
+```text
+py -m pytest -q
+.....................                                                    [100%]
+21 passed in 0.02s
+```
+
+Total de pruebas: 21.
+
+Pruebas exitosas: 21.
+
+Pruebas fallidas: 0.
+
+## Reporte
+
+El reporte breve de entrega está en `reporte/informe.md`.
