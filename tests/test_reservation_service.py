@@ -40,3 +40,41 @@ def test_create_generates_unique_codes():
 
     assert first.code != second.code
     assert [first.code, second.code] == ["R-001", "R-002"]
+
+
+def test_cancel_with_valid_code_marks_reservation_as_cancelled():
+    service = ReservationService()
+    reservation = service.create(ReservationInput(customer_name="Ada Lovelace", quantity=2))
+
+    cancelled = service.cancel(reservation.code)
+
+    assert cancelled.is_cancelled is True
+    assert cancelled.code == reservation.code
+
+
+def test_cancel_with_nonexistent_code_raises_error():
+    service = ReservationService()
+
+    with pytest.raises(ValueError, match="not found"):
+        service.cancel("R-999")
+
+
+def test_cancel_already_cancelled_reservation_raises_error():
+    service = ReservationService()
+    reservation = service.create(ReservationInput(customer_name="Ada Lovelace", quantity=2))
+    service.cancel(reservation.code)
+
+    with pytest.raises(ValueError, match="already cancelled"):
+        service.cancel(reservation.code)
+
+
+def test_cancel_releases_reserved_capacity():
+    service = ReservationService()
+    first = service.create(ReservationInput(customer_name="Ada", quantity=6))
+    service.create(ReservationInput(customer_name="Grace", quantity=4))
+
+    assert service.total_reserved_quantity() == 10
+
+    service.cancel(first.code)
+
+    assert service.total_reserved_quantity() == 4

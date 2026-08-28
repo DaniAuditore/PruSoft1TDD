@@ -1,5 +1,6 @@
-"""Application service for RF01: creating reservations."""
+"""Application service for reservation creation (RF01) and cancellation (RF03)."""
 
+import dataclasses
 from dataclasses import dataclass
 
 
@@ -18,10 +19,11 @@ class Reservation:
     code: str
     customer_name: str
     quantity: int
+    is_cancelled: bool = False
 
 
 class ReservationService:
-    """Create reservations with validation and unique in-memory codes."""
+    """Create and cancel reservations with validation and unique in-memory codes."""
 
     def __init__(self) -> None:
         self._reservations: dict[str, Reservation] = {}
@@ -37,6 +39,27 @@ class ReservationService:
         )
         self._reservations[code] = reservation
         self._next_code += 1
+        return reservation
+
+    def cancel(self, code: str) -> Reservation:
+        reservation = self._get_existing(code)
+        if reservation.is_cancelled:
+            raise ValueError(f"reservation {code} is already cancelled")
+        cancelled = dataclasses.replace(reservation, is_cancelled=True)
+        self._reservations[code] = cancelled
+        return cancelled
+
+    def total_reserved_quantity(self) -> int:
+        return sum(
+            reservation.quantity
+            for reservation in self._reservations.values()
+            if not reservation.is_cancelled
+        )
+
+    def _get_existing(self, code: str) -> Reservation:
+        reservation = self._reservations.get(code)
+        if reservation is None:
+            raise ValueError(f"reservation {code} not found")
         return reservation
 
     @staticmethod

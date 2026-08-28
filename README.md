@@ -28,3 +28,33 @@ From the repository root:
 ```text
 py -m pytest -q
 ```
+
+## Persona 3 — RF03: Cancel a reservation
+
+Cancellation reuses the existing in-memory `ReservationService`. A reservation
+now carries an `is_cancelled` flag; cancelling replaces the stored reservation
+with a copy where that flag is `True` instead of removing it, so cancelled
+reservations remain queryable. `total_reserved_quantity()` sums the quantity
+of active (non-cancelled) reservations, demonstrating that capacity is
+released once a reservation is cancelled.
+
+### TDD evidence: RED → GREEN → REFACTOR (Ciclo TDD 3)
+
+- **Comportamiento:** cancelación correcta de una reserva, incluyendo código
+  inexistente, reserva ya cancelada y liberación de capacidad tras cancelar.
+- **RED:** Commit `test: agregar pruebas para cancelacion de reservas` added
+  `test_cancel_with_valid_code_marks_reservation_as_cancelled`,
+  `test_cancel_with_nonexistent_code_raises_error`,
+  `test_cancel_already_cancelled_reservation_raises_error`, and
+  `test_cancel_releases_reserved_capacity`. Running `py -m pytest -q` failed
+  with `AttributeError: 'ReservationService' object has no attribute 'cancel'`
+  (and `'total_reserved_quantity'`), since neither method existed yet.
+- **GREEN:** Commit `feat: implementar cancelacion de reservas` added
+  `ReservationService.cancel()` and `total_reserved_quantity()`, plus an
+  `is_cancelled` field on `Reservation`. Running `py -m pytest -q` produced
+  `11 passed`.
+- **REFACTOR:** Commit `refactor: extraer busqueda de reserva existente`
+  extracted the duplicated lookup-and-validate logic from `cancel()` into a
+  private `_get_existing()` helper, and updated module/class docstrings to
+  reflect that the service now also handles cancellation. Running
+  `py -m pytest -q` still produced `11 passed`.
