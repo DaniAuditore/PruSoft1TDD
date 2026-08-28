@@ -53,23 +53,26 @@ class ReservationService:
         return cancelled
 
     def get_by_date(self, reservation_date: str) -> list[Reservation]:
-        return [
-            reservation
-            for reservation in self._reservations.values()
-            if reservation.reservation_date == reservation_date
-            and not reservation.is_cancelled
-        ]
+        return self._active_reservations(reservation_date)
 
     def total_reserved_quantity(self, reservation_date: str | None = None) -> int:
         return sum(
             reservation.quantity
+            for reservation in self._active_reservations(reservation_date)
+        )
+
+    def _active_reservations(
+        self, reservation_date: str | None = None
+    ) -> list[Reservation]:
+        return [
+            reservation
             for reservation in self._reservations.values()
             if not reservation.is_cancelled
             and (
                 reservation_date is None
                 or reservation.reservation_date == reservation_date
             )
-        )
+        ]
 
     def _get_existing(self, code: str) -> Reservation:
         reservation = self._reservations.get(code)

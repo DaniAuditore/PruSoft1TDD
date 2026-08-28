@@ -58,3 +58,39 @@ released once a reservation is cancelled.
   private `_get_existing()` helper, and updated module/class docstrings to
   reflect that the service now also handles cancellation. Running
   `py -m pytest -q` still produced `11 passed`.
+
+## Persona 4 — RF04: Consultar reservas y recuperar capacidad
+
+Las reservas pueden asociarse a una fecha mediante `reservation_date`. El
+método `get_by_date()` devuelve, en orden de creación, solamente las reservas
+activas de la fecha solicitada; una fecha sin reservas devuelve una lista
+vacía. Las reservas canceladas permanecen almacenadas, pero no aparecen en la
+consulta ni cuentan como capacidad ocupada. Para conservar el comportamiento
+anterior, `total_reserved_quantity()` admite una fecha opcional y, si se omite,
+calcula la ocupación activa total.
+
+### Pruebas de consulta y recuperación de capacidad
+
+- `test_get_reservations_by_date_returns_only_matching_reservations` comprueba
+  el filtrado por una fecha determinada.
+- `test_get_reservations_by_date_returns_multiple_reservations` comprueba que
+  se devuelvan varias reservas de la misma fecha.
+- `test_get_reservations_by_date_returns_empty_list_when_none_exist` comprueba
+  el resultado para una fecha sin reservas.
+- `test_get_reservations_by_date_excludes_cancelled_reservations` comprueba que
+  las reservas canceladas no aparezcan en la consulta.
+- `test_cancel_recovers_reserved_capacity_for_date` comprueba que cancelar una
+  reserva reduzca la ocupación de su fecha sin afectar otras fechas.
+
+### Evidencia RED → GREEN → REFACTOR (Ciclo TDD 4)
+
+- **RED:** Se agregaron primero las cinco pruebas de RF04. La ejecución con
+  `py -3.12 -m pytest -q` produjo `5 failed, 11 passed`. Los fallos esperados
+  indicaron que `ReservationInput` no aceptaba `reservation_date` y que
+  `ReservationService` no tenía `get_by_date()`.
+- **GREEN:** Se incorporó el campo de fecha, la consulta por fecha y el filtro
+  opcional por fecha para `total_reserved_quantity()`. La misma ejecución
+  produjo `16 passed`.
+- **REFACTOR:** Se extrajo `_active_reservations()` para compartir el filtrado
+  de fecha y estado entre la consulta y el cálculo de ocupación. La suite
+  completa continuó produciendo `16 passed`.
