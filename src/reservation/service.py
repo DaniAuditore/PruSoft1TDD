@@ -73,13 +73,7 @@ class ReservationService:
         reservation_time: time | None,
     ) -> int:
         self._validate_slot(reservation_date, reservation_time)
-        reserved = sum(
-            reservation.quantity
-            for reservation in self._reservations.values()
-            if not reservation.is_cancelled
-            and reservation.reservation_date == reservation_date
-            and reservation.reservation_time == reservation_time
-        )
+        reserved = self._reserved_quantity_for_slot(reservation_date, reservation_time)
         return self._capacity_per_slot - reserved
 
     def cancel(self, code: str) -> Reservation:
@@ -91,20 +85,47 @@ class ReservationService:
         return cancelled
 
     def total_reserved_quantity(self) -> int:
-        return sum(
-            reservation.quantity
-            for reservation in self._reservations.values()
-            if not reservation.is_cancelled
-        )
+        return sum(reservation.quantity for reservation in self._active_reservations())
 
     def list_by_date(self, reservation_date: date | None) -> list[Reservation]:
         if reservation_date is None:
             raise ValueError("reservation_date is required")
         return [
             reservation
+            for reservation in self._active_reservations()
+            if reservation.reservation_date == reservation_date
+        ]
+
+    def _reserved_quantity_for_slot(
+        self,
+        reservation_date: date,
+        reservation_time: time,
+    ) -> int:
+        return sum(
+            reservation.quantity
+            for reservation in self._reservations_for_slot(
+                reservation_date,
+                reservation_time,
+            )
+        )
+
+    def _reservations_for_slot(
+        self,
+        reservation_date: date,
+        reservation_time: time,
+    ) -> list[Reservation]:
+        return [
+            reservation
+            for reservation in self._active_reservations()
+            if reservation.reservation_date == reservation_date
+            and reservation.reservation_time == reservation_time
+        ]
+
+    def _active_reservations(self) -> list[Reservation]:
+        return [
+            reservation
             for reservation in self._reservations.values()
             if not reservation.is_cancelled
-            and reservation.reservation_date == reservation_date
         ]
 
     def _get_existing(self, code: str) -> Reservation:
