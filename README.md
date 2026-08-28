@@ -28,3 +28,23 @@ From the repository root:
 ```text
 py -m pytest -q
 ```
+
+## Persona 2 — RF02: Consultar disponibilidad
+
+`AvailabilityService` gestiona la capacidad máxima configurable para cada
+combinación de fecha y hora. La consulta `is_available` no modifica el estado;
+`register_reservation` registra la ocupación que se utilizará en consultas
+posteriores. Los slots se mantienen en memoria y son independientes entre sí.
+
+### TDD evidence: RED → GREEN → REFACTOR
+
+- **RED:** Commit `test: define reservation availability behavior` agregó cinco
+  pruebas antes de crear el servicio. `py -m pytest -q` falló durante la
+  colección con `ImportError: cannot import name 'AvailabilityService'`.
+- **GREEN:** Commit `feat: implement reservation availability` agregó la
+  capacidad por slot, el registro de ocupación y la consulta inclusiva del
+  límite. `py -m pytest -q` produjo `12 passed`.
+- **REFACTOR:** Commit `refactor: simplify availability slot handling`
+  centralizó la validación, la creación de slots y la lectura de ocupación,
+  además de declarar la capacidad predeterminada. `py -m pytest -q` continuó
+  produciendo `12 passed`.
