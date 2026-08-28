@@ -24,20 +24,26 @@ class ReservationService:
     """Create reservations with validation and unique in-memory codes."""
 
     def __init__(self) -> None:
-        self._reservations: list[Reservation] = []
+        self._reservations: dict[str, Reservation] = {}
+        self._next_code = 1
 
     def create(self, data: ReservationInput) -> Reservation:
+        self._validate(data)
+        code = f"R-{self._next_code:03d}"
+        reservation = Reservation(
+            code=code,
+            customer_name=data.customer_name.strip(),
+            quantity=data.quantity,
+        )
+        self._reservations[code] = reservation
+        self._next_code += 1
+        return reservation
+
+    @staticmethod
+    def _validate(data: ReservationInput) -> None:
         if not data.customer_name or not data.customer_name.strip():
             raise ValueError("customer_name is required")
         if data.quantity is None:
             raise ValueError("quantity is required")
         if data.quantity <= 0:
             raise ValueError("quantity must be greater than zero")
-
-        reservation = Reservation(
-            code=f"R-{len(self._reservations) + 1:03d}",
-            customer_name=data.customer_name.strip(),
-            quantity=data.quantity,
-        )
-        self._reservations.append(reservation)
-        return reservation
