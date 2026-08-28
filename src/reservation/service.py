@@ -1,4 +1,4 @@
-"""Application service for reservation creation (RF01) and cancellation (RF03)."""
+"""Application service for reservation creation, cancellation, and queries."""
 
 import dataclasses
 from dataclasses import dataclass
@@ -10,6 +10,7 @@ class ReservationInput:
 
     customer_name: str | None
     quantity: int | None
+    reservation_date: str | None = None
 
 
 @dataclass(frozen=True)
@@ -19,11 +20,12 @@ class Reservation:
     code: str
     customer_name: str
     quantity: int
+    reservation_date: str | None = None
     is_cancelled: bool = False
 
 
 class ReservationService:
-    """Create and cancel reservations with validation and unique in-memory codes."""
+    """Create, cancel, and query reservations stored in memory."""
 
     def __init__(self) -> None:
         self._reservations: dict[str, Reservation] = {}
@@ -36,6 +38,7 @@ class ReservationService:
             code=code,
             customer_name=data.customer_name.strip(),
             quantity=data.quantity,
+            reservation_date=data.reservation_date,
         )
         self._reservations[code] = reservation
         self._next_code += 1
@@ -49,11 +52,23 @@ class ReservationService:
         self._reservations[code] = cancelled
         return cancelled
 
-    def total_reserved_quantity(self) -> int:
+    def get_by_date(self, reservation_date: str) -> list[Reservation]:
+        return [
+            reservation
+            for reservation in self._reservations.values()
+            if reservation.reservation_date == reservation_date
+            and not reservation.is_cancelled
+        ]
+
+    def total_reserved_quantity(self, reservation_date: str | None = None) -> int:
         return sum(
             reservation.quantity
             for reservation in self._reservations.values()
             if not reservation.is_cancelled
+            and (
+                reservation_date is None
+                or reservation.reservation_date == reservation_date
+            )
         )
 
     def _get_existing(self, code: str) -> Reservation:
